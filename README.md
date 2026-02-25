@@ -46,6 +46,8 @@
 
 ## ⚡ Architecture Overview
 
+<div align="center">
+
 ```mermaid
 flowchart TD
     A(["🖱️ Manual Trigger"]) --> B & C
@@ -98,6 +100,8 @@ flowchart TD
     style P fill:#34A853,color:#fff,stroke:#2d8f47
     style Q fill:#22c55e,color:#fff,stroke:#16a34a
 ```
+
+</div>
 
 ---
 
