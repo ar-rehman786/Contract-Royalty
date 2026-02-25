@@ -1,6 +1,6 @@
 <div align="center">
 
-<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:0a0a1a,40:1a0a2e,100:0d1b2a&height=180&section=header&text=AutoRoyalty&fontSize=58&fontColor=ffffff&fontAlignY=36&desc=PDF%20Book%20Contracts%20%E2%86%92%20AI%20Royalty%20Extraction%20%E2%86%92%20Google%20Sheets%20%E2%80%94%20Fully%20Automated&descAlignY=60&descSize=14&animation=fadeIn" />
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:0a0a1a,40:1a0a2e,100:0d1b2a&height=180&section=header&text=Contract%20Royalty%20Extraction%20%26%20Excel%20Automation&fontSize=34&fontColor=ffffff&fontAlignY=38&desc=PDF%20Book%20Contracts%20%E2%86%92%20AI%20Royalty%20Extraction%20%E2%86%92%20Google%20Sheets%20%E2%80%94%20Fully%20Automated&descAlignY=60&descSize=14&animation=fadeIn" />
 
 <br/>
 
@@ -20,7 +20,7 @@
 
 ## 📌 What Is This?
 
-**Auto Royalty** is an n8n automation that reads **book contract PDFs from Dropbox**, uses **GPT-3.5-Turbo** to extract royalty data for all four publishing formats (Hardcover · Paperback · eBook · Audiobook), and writes the structured results into a **Google Sheets database** — automatically skipping any contracts already processed.
+**AutoRoyalty** is an n8n automation that reads **book contract PDFs from Dropbox**, uses **GPT-3.5-Turbo** to extract royalty data for all four publishing formats (Hardcover · Paperback · eBook · Audiobook), and writes the structured results into a **Google Sheets database** — automatically skipping any contracts already processed.
 
 > Built for a publishing house managing foreign rights contracts across multiple territories and languages.
 
@@ -36,11 +36,11 @@
 
 ---
 
-## 🤖 Proposed Workflow Name
+## 🤖 Workflow Name
 
-> **`AutoRoyalty — PDF Contract Parser`**
+> **`Contract Royalty Extraction & Excel Automation`**
 
-*Self-explanatory:* Auto = automated, Royalty = what it extracts, PDF Contract = the source, Parser = the action.
+*Reads book contract PDFs → extracts royalty data with AI → writes structured results into Google Sheets.*
 
 ---
 
@@ -403,7 +403,7 @@ sequenceDiagram
 
 <div align="center">
 
-**Built by [Abdul Rehman](https://github.com/ar-rehman786)**
+**Built by [Abdul Rehman](https://github.com/ar-rehman786) · [Slora AI](https://www.sloraai.com/)**
 
 [![Gmail](https://img.shields.io/badge/Email-abdulrehmanhameed4321%40gmail.com-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:abdulrehmanhameed4321@gmail.com)
 &nbsp;
