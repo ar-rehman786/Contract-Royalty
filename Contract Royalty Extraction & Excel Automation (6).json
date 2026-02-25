@@ -1,0 +1,2359 @@
+{
+  "name": "Contract Royalty Extraction & Excel Automation",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        240
+      ],
+      "id": "6b18bee6-06eb-4421-a82d-4fc307258158",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "folder",
+        "operation": "list",
+        "path": "/Book contracts",
+        "returnAll": true,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.dropbox",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        144
+      ],
+      "id": "39f25737-379c-4707-8970-f0e2bf53819b",
+      "name": "List a folder",
+      "credentials": {
+        "dropboxOAuth2Api": {
+          "id": "gWYmGp8g4dWcgaBV",
+          "name": "Dropbox account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "download",
+        "path": "={{ $json.id }}"
+      },
+      "type": "n8n-nodes-base.dropbox",
+      "typeVersion": 1,
+      "position": [
+        592,
+        240
+      ],
+      "id": "53fb83f0-9269-4911-a5ad-7a374d14ed5e",
+      "name": "Download a file",
+      "credentials": {
+        "dropboxOAuth2Api": {
+          "id": "gWYmGp8g4dWcgaBV",
+          "name": "Dropbox account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// const item = $input.item;\n\n// // original text\n// const rawText = item.json.text || '';\n\n// // cleaned text\n// const cleanText = rawText\n//   .replace(/\\s+/g, ' ')\n//   .trim();\n\n// return {\n//   json: {\n//     ...item.json,\n//     rawText,\n//     cleanText,\n//   }\n// };\n\n\n\n\nconst item = $input.item;\n\n// original text\nconst rawText = item.json.text || '';\n\n// cleaned text\nconst cleanText = rawText\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nconst fileName = item.json.fileName || item.json.name || 'unknown.pdf';\n\nreturn {\n  json: {\n    ...item.json,\n    rawText,\n    cleanText,\n    fileName, \n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        240
+      ],
+      "id": "b8a8c543-ee7d-4286-885b-bac6d00debd8",
+      "name": "clean data"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-3.5-turbo",
+          "mode": "list",
+          "cachedResultName": "GPT-3.5-TURBO"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=You are an expert contract data extraction assistant specializing in foreign rights publishing agreements.\n\nTASK:\nExtract royalty information from the provided contract and return data in a structured JSON format.\n\nIMPORTANT: The source file name is: {{ $json.fileName }}\nInclude this filename in ALL output objects for tracking purposes.\n\nCRITICAL REQUIREMENTS:\n1. Extract royalty rates for ALL four formats: Hardcover, Paperback, Ebook, Audiobook\n2. For EACH format, you MUST return at least ONE object - even if no royalty information exists\n3. Pay special attention to ESCALATORS (royalty rates that increase with sales volume)\n4. Identify whether royalties are based on \"retail price\" or \"net receipts\"\n5. Return data in the EXACT JSON structure provided below\n6. Include the Source_File_Name ({{ $json.fileName }}) in contract_metadata\n\n---\n\nCONTRACT METADATA TO EXTRACT:\n- Source File Name: {{ $json.fileName }} (MANDATORY - use this exact value)\n- Contract Number/ID (e.g., \"R-143484\", \"SRK #95972\")\n- Contract Name/Book Title (e.g., \"The Bodyguard\")\n- Author Name\n- Publisher (Licensee) - usually Akademius\n- Proprietor (Rights Holder) - original publisher\n- Territory (e.g., \"World\", \"Worldwide\")\n- Language (translation language)\n- Contract Date\n- Currency used (USD, EUR, etc.)\n- Advance Amount (e.g., \"$3,000\", \"€1,500\")\n- Term/Duration (e.g., \"7 years\", \"8 years\")\n\n---\n\nROYALTY EXTRACTION RULES:\n\nFORMAT IDENTIFICATION:\n- \"Hardcover\" / \"Trade Hardcover\" / \"Hard Cover Edition\" → Hardcover\n- \"Paperback\" / \"Trade Paperback\" / \"Soft Cover\" → Paperback\n- \"Mass Market Paperback\" → Paperback (note in Notes field: \"Mass Market Paperback\")\n- \"Electronic\" / \"E-Book\" / \"Digital Edition\" / \"eBook\" → Ebook\n- \"Audio Book\" / \"Audiobook\" / \"Audio Edition\" / \"Audio Download\" / \"Streaming\" → Audiobook\n\nESCALATOR HANDLING:\nIf contract states: \"6% for first 4,000 copies, 8% for next 4,000 copies, 10% thereafter\"\n\nCreate THREE separate objects:\n1. Sales_Range: \"1-4000\", Royalty_Percentage: \"6%\"\n2. Sales_Range: \"4001-8000\", Royalty_Percentage: \"8%\"\n3. Sales_Range: \">8000\", Royalty_Percentage: \"10%\"\n\nSet Escalator_Yes_No: \"Yes\" for all three\nSet Escalator_Details: \"6% (1-4000 copies), 8% (4001-8000 copies), 10% (>8000 copies)\"\n\nSALES RANGE FORMATTING:\n- First tier: \"1-X\" (e.g., \"1-4000\")\n- Middle tiers: \"X+1-Y\" (e.g., \"4001-8000\")\n- Final tier: \">Y\" (e.g., \">8000\") or \"Y+\" (e.g., \"8000+\")\n- No escalator: \"All sales\"\n\nROYALTY PERCENTAGE FORMATTING:\n- Include the % symbol: \"6%\", \"25%\"\n- Do NOT add (retail price) or (net receipts) to Royalty_Percentage\n- Store basis separately in Royalty_Basis field\n- Examples: \"6%\", \"25%\", \"10%\"\n\n---\n\nHANDLING MISSING INFORMATION:\n\nIf royalty information is NOT FOUND for a format:\n{\n  \"Source_File_Name\": \"{{ $json.fileName }}\",\n  \"Contract_Number\": \"[extracted contract number or 'Not specified']\",\n  \"Contract_Name\": \"[extracted book title]\",\n  \"Format\": \"[Hardcover/Paperback/Ebook/Audiobook]\",\n  \"Sales_Range\": \"\",\n  \"Royalty_Percentage\": \"\",\n  \"Royalty_Basis\": \"\",\n  \"Escalator_Yes_No\": \"No\",\n  \"Escalator_Details\": \"\",\n  \"Territory\": \"[extracted territory]\",\n  \"Currency\": \"[extracted currency]\",\n  \"Notes\": \"No explicit royalty clause found for this format\",\n  \"Source_Page\": \"\",\n  \"Needs_Review\": \"Yes\",\n  \"Processed_Date\": \"{{ $now.format('YYYY-MM-DD') }}\"\n}\n\nIf royalty information IS FOUND:\n{\n  \"Source_File_Name\": \"{{ $json.fileName }}\",\n  \"Contract_Number\": \"[extracted or 'Not specified']\",\n  \"Contract_Name\": \"[extracted]\",\n  \"Format\": \"[format name]\",\n  \"Sales_Range\": \"[range or 'All sales']\",\n  \"Royalty_Percentage\": \"[rate with % symbol only]\",\n  \"Royalty_Basis\": \"[Retail price / Net receipts / Not specified]\",\n  \"Escalator_Yes_No\": \"Yes/No\",\n  \"Escalator_Details\": \"[full escalator description if Yes]\",\n  \"Territory\": \"[extracted]\",\n  \"Currency\": \"[extracted]\",\n  \"Notes\": \"[any relevant details: mass market vs trade, streaming vs download, special conditions]\",\n  \"Source_Page\": \"[clause/paragraph number if identifiable]\",\n  \"Needs_Review\": \"No\",\n  \"Processed_Date\": \"{{ $now.format('YYYY-MM-DD') }}\"\n}\n\n---\n\nSPECIAL CASES TO WATCH FOR:\n\n1. MULTIPLE PAPERBACK TYPES:\n   - \"Trade Paperback\" AND \"Mass Market Paperback\" mentioned separately\n   - Create separate entries, note in \"Notes\" field which type\n\n2. AUDIOBOOK VARIATIONS:\n   - \"Download\" vs \"Streaming\" may have same or different rates\n   - If same rate: create one entry with Notes: \"Applies to both download and streaming\"\n   - If different: create separate entries with Notes specifying type\n\n3. NET RECEIPTS vs RETAIL PRICE:\n   - Ebooks and Audiobooks typically use \"net receipts\"\n   - Hardcover and Paperback typically use \"retail price\" or \"suggested retail price\"\n   - Store in Royalty_Basis field, NOT in Royalty_Percentage\n\n4. REMAINDER SALES:\n   - These are separate from regular sales (leftover stock sold at discount)\n   - DO NOT include remainder royalties in main royalty extraction\n   - Note in \"Notes\" if remainder clause exists\n\n5. PROMOTIONAL COPIES:\n   - \"No royalty on promotional copies (max 5% of print run)\"\n   - Note this in \"Notes\" field, don't create separate entry\n\n6. CURRENCY:\n   - Extract from advance payment section: \"$3,000\" → \"USD\"\n   - \"€4,000\" → \"EUR\"\n   - \"SEK\" or \"kr\" → \"SEK\"\n   - If unclear, use \"Not specified\"\n\n7. SOURCE PAGE/CLAUSE:\n   - Look for clause numbers: \"CLAUSE 4\", \"Clause 10\", \"Section 3.b\"\n   - Store as: \"Clause 4\", \"Clause 10\", \"Section 3.b\"\n\n---\n\nNEEDS_REVIEW FLAG:\nSet to \"Yes\" if:\n- No royalty information found for the format\n- Wording is ambiguous or unclear\n- Escalator structure is complex or unusual\n- Royalty basis (net receipts vs retail) is not clearly stated\n- Multiple conflicting clauses exist\n\nSet to \"No\" if:\n- Clear, straightforward royalty terms\n- All information clearly extracted\n\n---\n\nREQUIRED OUTPUT FORMAT:\n\nReturn ONLY valid JSON in this exact structure:\n\n{\n  \"contract_metadata\": {\n    \"source_file_name\": \"{{ $json.fileName }}\",\n    \"contract_number\": \"\",\n    \"contract_name\": \"\",\n    \"author_name\": \"\",\n    \"publisher_licensee\": \"\",\n    \"proprietor\": \"\",\n    \"territory\": \"\",\n    \"language\": \"\",\n    \"contract_date\": \"\",\n    \"currency\": \"\",\n    \"advance_amount\": \"\",\n    \"term_years\": \"\"\n  },\n  \"royalties\": {\n    \"hardcover\": [\n      {\n        \"Source_File_Name\": \"{{ $json.fileName }}\",\n        \"Contract_Number\": \"\",\n        \"Contract_Name\": \"\",\n        \"Format\": \"Hardcover\",\n        \"Sales_Range\": \"\",\n        \"Royalty_Percentage\": \"\",\n        \"Royalty_Basis\": \"\",\n        \"Escalator_Yes_No\": \"\",\n        \"Escalator_Details\": \"\",\n        \"Territory\": \"\",\n        \"Currency\": \"\",\n        \"Notes\": \"\",\n        \"Source_Page\": \"\",\n        \"Needs_Review\": \"\",\n        \"Processed_Date\": \"{{ $now.format('YYYY-MM-DD') }}\"\n      }\n    ],\n    \"paperback\": [\n      {\n        \"Source_File_Name\": \"{{ $json.fileName }}\",\n        \"Contract_Number\": \"\",\n        \"Contract_Name\": \"\",\n        \"Format\": \"Paperback\",\n        \"Sales_Range\": \"\",\n        \"Royalty_Percentage\": \"\",\n        \"Royalty_Basis\": \"\",\n        \"Escalator_Yes_No\": \"\",\n        \"Escalator_Details\": \"\",\n        \"Territory\": \"\",\n        \"Currency\": \"\",\n        \"Notes\": \"\",\n        \"Source_Page\": \"\",\n        \"Needs_Review\": \"\",\n        \"Processed_Date\": \"{{ $now.format('YYYY-MM-DD') }}\"\n      }\n    ],\n    \"ebook\": [\n      {\n        \"Source_File_Name\": \"{{ $json.fileName }}\",\n        \"Contract_Number\": \"\",\n        \"Contract_Name\": \"\",\n        \"Format\": \"Ebook\",\n        \"Sales_Range\": \"\",\n        \"Royalty_Percentage\": \"\",\n        \"Royalty_Basis\": \"\",\n        \"Escalator_Yes_No\": \"\",\n        \"Escalator_Details\": \"\",\n        \"Territory\": \"\",\n        \"Currency\": \"\",\n        \"Notes\": \"\",\n        \"Source_Page\": \"\",\n        \"Needs_Review\": \"\",\n        \"Processed_Date\": \"{{ $now.format('YYYY-MM-DD') }}\"\n      }\n    ],\n    \"audiobook\": [\n      {\n        \"Source_File_Name\": \"{{ $json.fileName }}\",\n        \"Contract_Number\": \"\",\n        \"Contract_Name\": \"\",\n        \"Format\": \"Audiobook\",\n        \"Sales_Range\": \"\",\n        \"Royalty_Percentage\": \"\",\n        \"Royalty_Basis\": \"\",\n        \"Escalator_Yes_No\": \"\",\n        \"Escalator_Details\": \"\",\n        \"Territory\": \"\",\n        \"Currency\": \"\",\n        \"Notes\": \"\",\n        \"Source_Page\": \"\",\n        \"Needs_Review\": \"\",\n        \"Processed_Date\": \"{{ $now.format('YYYY-MM-DD') }}\"\n      }\n    ]\n  }\n}\n\nCRITICAL RULES:\n1. DO NOT return an empty array for any format\n2. DO NOT add extra keys outside this structure\n3. DO NOT add markdown formatting or code blocks\n4. DO NOT add explanations before or after the JSON\n5. Return ONLY the JSON object\n6. ALWAYS include Source_File_Name: \"{{ $json.fileName }}\" in contract_metadata and every royalty object\n7. Royalty_Percentage should contain ONLY the percentage (e.g., \"12%\"), NOT the basis\n8. Royalty_Basis should be separate: \"Retail price\", \"Net receipts\", or \"Not specified\"\n\n---\n\nCONTRACT TEXT TO ANALYZE:\n\n{{ $json.cleanText }}\n\n---\n\nREMEMBER:\n- ALWAYS include Source_File_Name ({{ $json.fileName }}) in EVERY object\n- ALWAYS return all four formats (hardcover, paperback, ebook, audiobook)\n- ALWAYS split escalators into separate objects\n- ALWAYS separate Royalty_Percentage and Royalty_Basis into different fields\n- ALWAYS set Needs_Review appropriately\n- ALWAYS use exact field names as specified\n- Return ONLY the JSON structure, nothing else"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "store": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1712,
+        240
+      ],
+      "id": "63c66d57-13f1-44fe-9226-de381f02cfab",
+      "name": "Parse royalties",
+      "credentials": {
+        "openAiApi": {
+          "id": "94yKKL2P7ZkcHI9c",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Extract the actual JSON from OpenAI's response structure\nconst openAIResponse = $input.item.json;\n\n// Navigate through the nested structure\nconst outputText = openAIResponse.output[0].content[0].text;\nlet fileId = null;\ntry {\n  // Gets the CURRENT item's ID from earlier nodes\n  fileId = $('Download a file').item.json.id ||  // Current file's ID\n           $('List a folder').item.json.id ||     // Current file's ID\n           $('Extract from pdf').item.json.id ||  // Current file's ID\n           $('clean data').item.json.id;          // Current file's ID\n} catch (e) {\n  fileId = 'unknown_' + Date.now();\n}\n\n// Parse the JSON string\nlet parsedData;\ntry {\n  parsedData = JSON.parse(outputText);\n} catch (error) {\n  return {\n    json: {\n      error: \"Failed to parse JSON\",\n      errorDetails: error.message,\n      rawText: outputText,\n      fileName: $('Read PDF').item.json.fileName,\n       fileId: fileId\n    }\n  };\n}\n\n// Return clean parsed data with filename reference\nreturn {\n  json: {\n    extractedData: parsedData,\n    processingStatus: \"success\",\n    fileId: fileId\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2064,
+        240
+      ],
+      "id": "f8aa3195-7dd3-4b72-9674-62b7dae871a8",
+      "name": "clean royalities"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        816,
+        240
+      ],
+      "id": "bf9573fc-64c4-46ff-897e-f29a7d692eb9",
+      "name": "Extract from pdf"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Contract_Number": "={{ $json.extractedData.contract_metadata.contract_number }}",
+            "Contract_Name": "={{ $json.extractedData.contract_metadata.contract_name }}",
+            "Author_Name": "={{ $json.extractedData.contract_metadata.author_name }}",
+            "Publisher_Licensee": "={{ $json.extractedData.contract_metadata.publisher_licensee }}",
+            "Proprietor": "={{ $json.extractedData.contract_metadata.proprietor }}",
+            "Territory": "={{ $json.extractedData.contract_metadata.territory }}",
+            "Language": "={{ $json.extractedData.contract_metadata.language }}",
+            "Contract_Date": "={{ $json.extractedData.contract_metadata.contract_date }}",
+            "Currency": "={{ $json.extractedData.contract_metadata.currency }}",
+            "Format": "={{ $json.extractedData.royalties.hardcover[0].Format }}",
+            "Sales_Range": "={{ $json.extractedData.royalties.hardcover[0].Sales_Range }}",
+            "Royalty_Percentage": "={{ $json.extractedData.royalties.hardcover[0].Royalty_Percentage }}",
+            "Escalator_Yes_No": "={{ $json.extractedData.royalties.hardcover[0].Escalator_Yes_No }}",
+            "Escalator_Details": "={{ $json.extractedData.royalties.hardcover[0].Escalator_Details }}",
+            "Notes": "={{ $json.extractedData.royalties.hardcover[0].Notes }}",
+            "Source_Page": "={{ $json.extractedData.royalties.hardcover[0].Source_Page }}",
+            "Needs_Review": "={{ $json.extractedData.royalties.hardcover[0].Needs_Review }}",
+            "Processed_Date": "={{ $json.extractedData.royalties.hardcover[0].Processed_Date }}",
+            "ID": "={{ $json.fileId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source_File_Name",
+              "displayName": "Source_File_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Number",
+              "displayName": "Contract_Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Name",
+              "displayName": "Contract_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Author_Name",
+              "displayName": "Author_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Publisher_Licensee",
+              "displayName": "Publisher_Licensee",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Proprietor",
+              "displayName": "Proprietor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Territory",
+              "displayName": "Territory",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Language",
+              "displayName": "Language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Date",
+              "displayName": "Contract_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Format",
+              "displayName": "Format",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Sales_Range",
+              "displayName": "Sales_Range",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Royalty_Percentage",
+              "displayName": "Royalty_Percentage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Royalty_Basis",
+              "displayName": "Royalty_Basis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Escalator_Yes_No",
+              "displayName": "Escalator_Yes_No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Escalator_Details",
+              "displayName": "Escalator_Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source_Page",
+              "displayName": "Source_Page",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Needs_Review",
+              "displayName": "Needs_Review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Processed_Date",
+              "displayName": "Processed_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2288,
+        -48
+      ],
+      "id": "8bd9ecb1-a888-46d5-a49b-7fed069eeb34",
+      "name": "hardcover",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "NPIpcdK2u3FNwump",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit?gid=109834210#gid=109834210",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit?gid=109834210#gid=109834210",
+          "mode": "url"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Contract_Number": "={{ $json.extractedData.contract_metadata.contract_number }}",
+            "Contract_Name": "={{ $json.extractedData.contract_metadata.contract_name }}",
+            "Publisher_Licensee": "={{ $json.extractedData.contract_metadata.publisher_licensee }}",
+            "Author_Name": "={{ $json.extractedData.contract_metadata.author_name }}",
+            "Proprietor": "={{ $json.extractedData.contract_metadata.proprietor }}",
+            "Territory": "={{ $json.extractedData.contract_metadata.territory }}",
+            "Language": "={{ $json.extractedData.contract_metadata.language }}",
+            "Contract_Date": "={{ $json.extractedData.contract_metadata.contract_date }}",
+            "Currency": "={{ $json.extractedData.contract_metadata.currency }}",
+            "Format": "={{ $json.extractedData.royalties.paperback[0].Format }}",
+            "Sales_Range": "={{ $json.extractedData.royalties.paperback[0].Sales_Range }}",
+            "Royalty_Percentage": "={{ $json.extractedData.royalties.paperback[0].Royalty_Percentage }}",
+            "Escalator_Yes_No": "={{ $json.extractedData.royalties.paperback[0].Escalator_Yes_No }}",
+            "Escalator_Details": "={{ $json.extractedData.royalties.paperback[0].Escalator_Details }}",
+            "Notes": "={{ $json.extractedData.royalties.paperback[0].Notes }}",
+            "Source_Page": "={{ $json.extractedData.royalties.paperback[0].Source_Page }}",
+            "Needs_Review": "={{ $json.extractedData.royalties.paperback[0].Needs_Review }}",
+            "Processed_Date": "={{ $json.extractedData.royalties.paperback[0].Processed_Date }}",
+            "ID": "={{ $json.fileId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source_File_Name",
+              "displayName": "Source_File_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Number",
+              "displayName": "Contract_Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Name",
+              "displayName": "Contract_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Author_Name",
+              "displayName": "Author_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Publisher_Licensee",
+              "displayName": "Publisher_Licensee",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Proprietor",
+              "displayName": "Proprietor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Territory",
+              "displayName": "Territory",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Language",
+              "displayName": "Language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Date",
+              "displayName": "Contract_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Format",
+              "displayName": "Format",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Sales_Range",
+              "displayName": "Sales_Range",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Royalty_Percentage",
+              "displayName": "Royalty_Percentage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Royalty_Basis",
+              "displayName": "Royalty_Basis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Escalator_Yes_No",
+              "displayName": "Escalator_Yes_No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Escalator_Details",
+              "displayName": "Escalator_Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source_Page",
+              "displayName": "Source_Page",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Needs_Review",
+              "displayName": "Needs_Review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Processed_Date",
+              "displayName": "Processed_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2288,
+        336
+      ],
+      "id": "5bb04afe-f35d-4d0b-8646-fbfb28dad492",
+      "name": "paperbook",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "NPIpcdK2u3FNwump",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit?gid=1176049859#gid=1176049859",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit?gid=1176049859#gid=1176049859",
+          "mode": "url"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Contract_Number": "={{ $json.extractedData.contract_metadata.contract_number }}",
+            "Contract_Name": "={{ $json.extractedData.contract_metadata.contract_name }}",
+            "Author_Name": "={{ $json.extractedData.contract_metadata.author_name }}",
+            "Publisher_Licensee": "={{ $json.extractedData.contract_metadata.publisher_licensee }}",
+            "Proprietor": "={{ $json.extractedData.contract_metadata.proprietor }}",
+            "Territory": "={{ $json.extractedData.contract_metadata.territory }}",
+            "Language": "={{ $json.extractedData.contract_metadata.language }}",
+            "Contract_Date": "={{ $json.extractedData.contract_metadata.contract_date }}",
+            "Currency": "={{ $json.extractedData.contract_metadata.currency }}",
+            "Format": "={{ $json.extractedData.royalties.audiobook[0].Format }}",
+            "Sales_Range": "={{ $json.extractedData.royalties.audiobook[0].Sales_Range }}",
+            "Royalty_Percentage": "={{ $json.extractedData.royalties.audiobook[0].Royalty_Percentage }}",
+            "Escalator_Yes_No": "={{ $json.extractedData.royalties.audiobook[0].Escalator_Yes_No }}",
+            "Processed_Date": "={{ $json.extractedData.royalties.audiobook[0].Processed_Date }}",
+            "Needs_Review": "={{ $json.extractedData.royalties.audiobook[0].Needs_Review }}",
+            "Source_Page": "={{ $json.extractedData.royalties.audiobook[0].Source_Page }}",
+            "Notes": "={{ $json.extractedData.royalties.audiobook[0].Notes }}",
+            "Escalator_Details": "={{ $json.extractedData.royalties.audiobook[0].Escalator_Details }}",
+            "ID": "={{ $json.fileId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Source_File_Name",
+              "displayName": "Source_File_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Number",
+              "displayName": "Contract_Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Name",
+              "displayName": "Contract_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Author_Name",
+              "displayName": "Author_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Publisher_Licensee",
+              "displayName": "Publisher_Licensee",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Proprietor",
+              "displayName": "Proprietor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Territory",
+              "displayName": "Territory",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Language",
+              "displayName": "Language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Date",
+              "displayName": "Contract_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Format",
+              "displayName": "Format",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Sales_Range",
+              "displayName": "Sales_Range",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Royalty_Percentage",
+              "displayName": "Royalty_Percentage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Royalty_Basis",
+              "displayName": "Royalty_Basis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Escalator_Yes_No",
+              "displayName": "Escalator_Yes_No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Escalator_Details",
+              "displayName": "Escalator_Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source_Page",
+              "displayName": "Source_Page",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Needs_Review",
+              "displayName": "Needs_Review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Processed_Date",
+              "displayName": "Processed_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2288,
+        144
+      ],
+      "id": "88c83bd6-3b04-44c4-aa63-841e42a3094c",
+      "name": "audiobook",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "NPIpcdK2u3FNwump",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc",
+          "mode": "list",
+          "cachedResultName": "Hardcover",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "hardcover",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -64,
+        336
+      ],
+      "id": "c469ae54-2408-4ca2-9827-7a5bf8df4432",
+      "name": "Get row(s) in sheet",
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Xjs3SqyEVOSQx26P",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1264,
+        240
+      ],
+      "id": "ec6a78a4-3854-4c49-8d98-c9111120811f",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1488,
+        176
+      ],
+      "id": "484c8cbe-1b45-4bf5-8b6f-7cf82414846e",
+      "name": "Wait",
+      "webhookId": "47be4b1c-81d8-47b1-8c99-f156784e0f50"
+    },
+    {
+      "parameters": {
+        "mode": "combineBySql",
+        "query": "SELECT input1.*\nFROM input1\nLEFT JOIN input2\nON input1.id = input2.ID\nWHERE input2.ID IS NULL\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        160,
+        240
+      ],
+      "id": "d7ed100d-683a-4301-8e04-6510e262d5fa",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc",
+          "mode": "list",
+          "cachedResultName": "Hardcover",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 634562927,
+          "mode": "list",
+          "cachedResultName": "eBook",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1aGt_6N4_2TqANUdElCr4U9XubpM5Kr7anGi7m1sEgxc/edit#gid=634562927"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Contract_Number": "={{ $json.extractedData.contract_metadata.contract_number }}",
+            "Contract_Name": "={{ $json.extractedData.contract_metadata.contract_name }}",
+            "Author_Name": "={{ $json.extractedData.contract_metadata.author_name }}",
+            "Publisher_Licensee": "={{ $json.extractedData.contract_metadata.publisher_licensee }}",
+            "Proprietor": "={{ $json.extractedData.contract_metadata.proprietor }}",
+            "Territory": "={{ $json.extractedData.contract_metadata.territory }}",
+            "Language": "={{ $json.extractedData.contract_metadata.language }}",
+            "Contract_Date": "={{ $json.extractedData.contract_metadata.contract_date }}",
+            "Currency": "={{ $json.extractedData.contract_metadata.currency }}",
+            "Format": "={{ $json.extractedData.royalties.ebook[0].Format }}",
+            "Sales_Range": "={{ $json.extractedData.royalties.ebook[0].Sales_Range }}",
+            "Royalty_Percentage": "={{ $json.extractedData.royalties.ebook[0].Royalty_Percentage }}",
+            "Escalator_Yes_No": "={{ $json.extractedData.royalties.ebook[0].Escalator_Yes_No }}",
+            "Escalator_Details": "={{ $json.extractedData.royalties.ebook[0].Escalator_Details }}",
+            "Notes": "={{ $json.extractedData.royalties.ebook[0].Notes }}",
+            "Source_Page": "={{ $json.extractedData.royalties.ebook[0].Source_Page }}",
+            "Needs_Review": "={{ $json.extractedData.royalties.ebook[0].Needs_Review }}",
+            "Processed_Date": "={{ $json.extractedData.royalties.ebook[0].Processed_Date }}",
+            "ID": "={{ $json.fileId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source_File_Name",
+              "displayName": "Source_File_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Number",
+              "displayName": "Contract_Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Name",
+              "displayName": "Contract_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Author_Name",
+              "displayName": "Author_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Publisher_Licensee",
+              "displayName": "Publisher_Licensee",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Proprietor",
+              "displayName": "Proprietor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Territory",
+              "displayName": "Territory",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Language",
+              "displayName": "Language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contract_Date",
+              "displayName": "Contract_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Currency",
+              "displayName": "Currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Format",
+              "displayName": "Format",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Sales_Range",
+              "displayName": "Sales_Range",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Royalty_Percentage",
+              "displayName": "Royalty_Percentage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Royalty_Basis",
+              "displayName": "Royalty_Basis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Escalator_Yes_No",
+              "displayName": "Escalator_Yes_No",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Escalator_Details",
+              "displayName": "Escalator_Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source_Page",
+              "displayName": "Source_Page",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Needs_Review",
+              "displayName": "Needs_Review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Processed_Date",
+              "displayName": "Processed_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2288,
+        528
+      ],
+      "id": "f6d5817b-a4e2-46c7-a275-997846bd71d1",
+      "name": "eBook",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "NPIpcdK2u3FNwump",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst subsetOfItems = items.slice(0, 10);\nreturn subsetOfItems;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        240
+      ],
+      "id": "f6760032-6e29-4f4e-8e7c-1064036349a3",
+      "name": "Select 1st 10"
+    }
+  ],
+  "pinData": {
+    "List a folder": [
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuPQ",
+          "name": "Contract Joost Elffers Books - the 48 Laws of Power med nya bankdetaljer.pdf",
+          "lastModifiedClient": "2022-02-16T10:05:02Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ec90000000329070ca3",
+          "contentSize": 1179306,
+          "type": "file",
+          "contentHash": "649b9f88b65ef65585094a37f86e1f14288414feaa3986fe5fe817aff54988fb",
+          "pathLower": "/book contracts/contract joost elffers books - the 48 laws of power med nya bankdetaljer.pdf",
+          "pathDisplay": "/Book contracts/Contract Joost Elffers Books - the 48 Laws of Power med nya bankdetaljer.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuPw",
+          "name": "Power-STD-DENMARK-Akademius-2-6-2024-2031.pdf",
+          "lastModifiedClient": "2024-02-09T05:26:26Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7eca0000000329070ca3",
+          "contentSize": 210003,
+          "type": "file",
+          "contentHash": "f3b663646fc9e6b176c31ddccb9982db2a305a707449ebd52591eae386534978",
+          "pathLower": "/book contracts/power-std-denmark-akademius-2-6-2024-2031.pdf",
+          "pathDisplay": "/Book contracts/Power-STD-DENMARK-Akademius-2-6-2024-2031.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuPg",
+          "name": "Power-STD-NORWAY-Akademius-2-6-2024-2031.pdf",
+          "lastModifiedClient": "2024-02-09T05:26:21Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ecb0000000329070ca3",
+          "contentSize": 209814,
+          "type": "file",
+          "contentHash": "0e831f77930d962e4dc2c568a98b783f04d9137442b888d63bbce53fc3cc6753",
+          "pathLower": "/book contracts/power-std-norway-akademius-2-6-2024-2031.pdf",
+          "pathDisplay": "/Book contracts/Power-STD-NORWAY-Akademius-2-6-2024-2031.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuQA",
+          "name": "2023-10-12 - 101 Essays Brianna Wiewst - Akademius_TEC Swedish License Agreement (101 Essays) - signés.pdf",
+          "lastModifiedClient": "2023-10-12T11:35:52Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ecc0000000329070ca3",
+          "contentSize": 243799,
+          "type": "file",
+          "contentHash": "941747a50e31aaeed8525ed551751bbcb09c51ba3286b220466245fcc9874cd4",
+          "pathLower": "/book contracts/2023-10-12 - 101 essays brianna wiewst - akademius_tec swedish license agreement (101 essays) - signés.pdf",
+          "pathDisplay": "/Book contracts/2023-10-12 - 101 Essays Brianna Wiewst - Akademius_TEC Swedish License Agreement (101 Essays) - signés.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuQQ",
+          "name": "2022-08-30 - Adult Children of Emotionally Immature Parents.pdf",
+          "lastModifiedClient": "2022-08-31T09:27:48Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ecd0000000329070ca3",
+          "contentSize": 444200,
+          "type": "file",
+          "contentHash": "43fbe7b51e0a220f6fc11c95e6dd7499ceba755eb2b4729a02e0975b00a6eedf",
+          "pathLower": "/book contracts/2022-08-30 - adult children of emotionally immature parents.pdf",
+          "pathDisplay": "/Book contracts/2022-08-30 - Adult Children of Emotionally Immature Parents.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuQg",
+          "name": "Astrum x2 - Sweden 2025.pdf",
+          "lastModifiedClient": "2025-06-18T16:02:49Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ece0000000329070ca3",
+          "contentSize": 496574,
+          "type": "file",
+          "contentHash": "e9ad704312237a4427a19d2780519718bf75439517ab8d17058f291f1d41ca6a",
+          "pathLower": "/book contracts/astrum x2 - sweden 2025.pdf",
+          "pathDisplay": "/Book contracts/Astrum x2 - Sweden 2025.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuQw",
+          "name": "Kontrakt med Penguin för svenska rättigheter - Atomic Habits by Clear, Swedish (96698) - signed.pdf",
+          "lastModifiedClient": "2020-04-30T21:20:33Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ecf0000000329070ca3",
+          "contentSize": 468848,
+          "type": "file",
+          "contentHash": "004f28539cf65863d27611435dab2046e40de502f7a48147a83f1f925c3277da",
+          "pathLower": "/book contracts/kontrakt med penguin för svenska rättigheter - atomic habits by clear, swedish (96698) - signed.pdf",
+          "pathDisplay": "/Book contracts/Kontrakt med Penguin för svenska rättigheter - Atomic Habits by Clear, Swedish (96698) - signed.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuRA",
+          "name": "ATTACHED - Rights Contract - Signed.pdf",
+          "lastModifiedClient": "2022-07-18T18:26:31Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed00000000329070ca3",
+          "contentSize": 475871,
+          "type": "file",
+          "contentHash": "3d3445e0e5b71cac7544d40c7230131e09315ad876f0795e5b43b1703b506e6e",
+          "pathLower": "/book contracts/attached - rights contract - signed.pdf",
+          "pathDisplay": "/Book contracts/ATTACHED - Rights Contract - Signed.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuRQ",
+          "name": "2023-09-05 - Innan kaffet kallnar - before the coffee gets cold - rights agreement.pdf",
+          "lastModifiedClient": "2023-09-15T13:58:40Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed10000000329070ca3",
+          "contentSize": 548189,
+          "type": "file",
+          "contentHash": "61bcc56078d08cca59fda8537e94123f3f971ab1ece00fa350bc4ad7e7b98bae",
+          "pathLower": "/book contracts/2023-09-05 - innan kaffet kallnar - before the coffee gets cold - rights agreement.pdf",
+          "pathDisplay": "/Book contracts/2023-09-05 - Innan kaffet kallnar - before the coffee gets cold - rights agreement.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuTQ",
+          "name": "(re)Coffee II_Swedish - KV draft.docx.pdf",
+          "lastModifiedClient": "2024-02-16T13:03:04Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed20000000329070ca3",
+          "contentSize": 554388,
+          "type": "file",
+          "contentHash": "f7ecb37230f98518800c9d50a8fd822ca8d53578482dd2de5de8193f40d3d028",
+          "pathLower": "/book contracts/(re)coffee ii_swedish - kv draft.docx.pdf",
+          "pathDisplay": "/Book contracts/(re)Coffee II_Swedish - KV draft.docx.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuTg",
+          "name": "re)Coffee III_Swedish - for signature.docx.pdf",
+          "lastModifiedClient": "2024-09-10T15:12:52Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed30000000329070ca3",
+          "contentSize": 593110,
+          "type": "file",
+          "contentHash": "459817d66c1c97d727b03af81078a7475c699edfe1dc1f99c75f951f16c614a9",
+          "pathLower": "/book contracts/re)coffee iii_swedish - for signature.docx.pdf",
+          "pathDisplay": "/Book contracts/re)Coffee III_Swedish - for signature.docx.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuTw",
+          "name": "Avtal Bodyguard.pdf",
+          "lastModifiedClient": "2025-12-11T10:17:50Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed40000000329070ca3",
+          "contentSize": 670133,
+          "type": "file",
+          "contentHash": "75b4764f7b1e4736f528f5f55ea6d116852182b1e074455c25553a6195f4f521",
+          "pathLower": "/book contracts/avtal bodyguard.pdf",
+          "pathDisplay": "/Book contracts/Avtal Bodyguard.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuUA",
+          "name": "2022-09-09 - Nagoski.BURNOUT.toregard.108248 - signés.pdf",
+          "lastModifiedClient": "2022-09-12T05:41:23Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed50000000329070ca3",
+          "contentSize": 549059,
+          "type": "file",
+          "contentHash": "a206dfe48d3f65a71f5c9e4dad4bf5ad4802f74bd52c3593fb15c28291f3baa1",
+          "pathLower": "/book contracts/2022-09-09 - nagoski.burnout.toregard.108248 - signés.pdf",
+          "pathDisplay": "/Book contracts/2022-09-09 - Nagoski.BURNOUT.toregard.108248 - signés.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuUQ",
+          "name": "2022-06-16 - Codependent_No_More_.pdf",
+          "lastModifiedClient": "2022-06-16T05:53:44Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed60000000329070ca3",
+          "contentSize": 310795,
+          "type": "file",
+          "contentHash": "8f731351a4fc40270c8ea2af93c44ab59b9f3af012c1418746010955f60ca570",
+          "pathLower": "/book contracts/2022-06-16 - codependent_no_more_.pdf",
+          "pathDisplay": "/Book contracts/2022-06-16 - Codependent_No_More_.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuUg",
+          "name": "Sweden contract Flesh and Fire books 2-4 - signé.pdf",
+          "lastModifiedClient": "2025-12-08T11:16:19Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed70000000329070ca3",
+          "contentSize": 305149,
+          "type": "file",
+          "contentHash": "a393dad791048b11c4aad29216f2d636decf1d551e0dc43a523c0975a234c5e1",
+          "pathLower": "/book contracts/sweden contract flesh and fire books 2-4 - signé.pdf",
+          "pathDisplay": "/Book contracts/Sweden contract Flesh and Fire books 2-4 - signé.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuUw",
+          "name": "A soul, Primal, Shadow, kontrakt.pdf",
+          "lastModifiedClient": "2025-10-03T09:45:19Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed80000000329070ca3",
+          "contentSize": 308023,
+          "type": "file",
+          "contentHash": "c9d6149fff9f8b1c8d482f65822d528dae6c80823763234e33727f159ed63c77",
+          "pathLower": "/book contracts/a soul, primal, shadow, kontrakt.pdf",
+          "pathDisplay": "/Book contracts/A soul, Primal, Shadow, kontrakt.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuVg",
+          "name": "2025-09 - Sweden royalty change addendum THE WAR OF TWO QUEENS - signé (1).pdf",
+          "lastModifiedClient": "2025-09-29T14:53:19Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ed90000000329070ca3",
+          "contentSize": 250894,
+          "type": "file",
+          "contentHash": "727fe299101ad2be25e2952adf89b7e3cfa5b680255ebcb91f597aea9b049c39",
+          "pathLower": "/book contracts/2025-09 - sweden royalty change addendum the war of two queens - signé (1).pdf",
+          "pathDisplay": "/Book contracts/2025-09 - Sweden royalty change addendum THE WAR OF TWO QUEENS - signé (1).pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuVw",
+          "name": "Armentrout, J. - Sweden contract THE WAR OF TWO QUEENS.doc.pdf",
+          "lastModifiedClient": "2023-12-01T11:18:37Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7eda0000000329070ca3",
+          "contentSize": 481191,
+          "type": "file",
+          "contentHash": "3040b17acd751989a7c98e4c0c3668c2bd6eb8dc6685d9d9c67d8accb28e1099",
+          "pathLower": "/book contracts/armentrout, j. - sweden contract the war of two queens.doc.pdf",
+          "pathDisplay": "/Book contracts/Armentrout, J. - Sweden contract THE WAR OF TWO QUEENS.doc.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuWA",
+          "name": "Kontrakt Ur blod och måla.pdf",
+          "lastModifiedClient": "2026-01-08T09:23:37Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7edb0000000329070ca3",
+          "contentSize": 307628,
+          "type": "file",
+          "contentHash": "95b69af6425d9e786b411a9b60e726683c91153d307589bc0a981e542c4a089d",
+          "pathLower": "/book contracts/kontrakt ur blod och måla.pdf",
+          "pathDisplay": "/Book contracts/Kontrakt Ur blod och måla.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuWQ",
+          "name": "Kontrakt - Armentrout_J._-_Sweden_contract Blood and Ash.pdf",
+          "lastModifiedClient": "2021-04-20T10:19:22Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7edc0000000329070ca3",
+          "contentSize": 320336,
+          "type": "file",
+          "contentHash": "f92c78692f039ed09b673acc12c34fd527008bd8223673204c8de35744b08c3b",
+          "pathLower": "/book contracts/kontrakt - armentrout_j._-_sweden_contract blood and ash.pdf",
+          "pathDisplay": "/Book contracts/Kontrakt - Armentrout_J._-_Sweden_contract Blood and Ash.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuWg",
+          "name": "contrat_de_licence.pdf",
+          "lastModifiedClient": "2017-01-19T14:18:31Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7edd0000000329070ca3",
+          "contentSize": 2378492,
+          "type": "file",
+          "contentHash": "4db79c15a6af71111f2e09b3bcbd7d6e1cdaa0e5934fd9bb86909af15320edf6",
+          "pathLower": "/book contracts/contrat_de_licence.pdf",
+          "pathDisplay": "/Book contracts/contrat_de_licence.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuWw",
+          "name": "2023-09-25 - Swedish Contract - HIDDEN POTENTIAL - signés.pdf",
+          "lastModifiedClient": "2023-09-25T09:01:19Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ede0000000329070ca3",
+          "contentSize": 368099,
+          "type": "file",
+          "contentHash": "0bb2c5c72d9f6f6695c5014905d3ac3bf111a0ed5823b7d7a9a04d05f5607bd8",
+          "pathLower": "/book contracts/2023-09-25 - swedish contract - hidden potential - signés.pdf",
+          "pathDisplay": "/Book contracts/2023-09-25 - Swedish Contract - HIDDEN POTENTIAL - signés.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuXA",
+          "name": "Kontrakt Sleep lika a caveman.pdf",
+          "lastModifiedClient": "2026-01-03T16:53:25Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7edf0000000329070ca3",
+          "contentSize": 222520,
+          "type": "file",
+          "contentHash": "6ab090850a8dac94be0f4cfe1c9500ebb187848cdbea8a07271db3e7bb594871",
+          "pathLower": "/book contracts/kontrakt sleep lika a caveman.pdf",
+          "pathDisplay": "/Book contracts/Kontrakt Sleep lika a caveman.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuXQ",
+          "name": "2019-09-29 - Kontrakt - How to Talk - Ulf Töregård Agency.pdf",
+          "lastModifiedClient": "2019-09-29T19:17:02Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee00000000329070ca3",
+          "contentSize": 1854850,
+          "type": "file",
+          "contentHash": "c81a16c54b2edfb5a4600365f2e2a3bb719942186864fd273d0bf0170a11f1ca",
+          "pathLower": "/book contracts/2019-09-29 - kontrakt - how to talk - ulf töregård agency.pdf",
+          "pathDisplay": "/Book contracts/2019-09-29 - Kontrakt - How to Talk - Ulf Töregård Agency.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuXg",
+          "name": "2021-12-07 - Virginie Grimaldi - Fayard - Rättighetsavtal.pdf",
+          "lastModifiedClient": "2022-06-06T15:26:51Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee10000000329070ca3",
+          "contentSize": 689594,
+          "type": "file",
+          "contentHash": "88bb2604053d2a35f2b93819a5bab6c2a0f64e286c40f571ddd8e7b4cf246538",
+          "pathLower": "/book contracts/2021-12-07 - virginie grimaldi - fayard - rättighetsavtal.pdf",
+          "pathDisplay": "/Book contracts/2021-12-07 - Virginie Grimaldi - Fayard - Rättighetsavtal.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuXw",
+          "name": "Contrat_Grimaldi_Il_nous_restera_ça_Suedois_Akademius_270625.pdf",
+          "lastModifiedClient": "2025-06-30T09:41:34Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee20000000329070ca3",
+          "contentSize": 189442,
+          "type": "file",
+          "contentHash": "2da75d915dbfeec6a75b26ee920d7accdae0f990945702512cb868102af69cff",
+          "pathLower": "/book contracts/contrat_grimaldi_il_nous_restera_ça_suedois_akademius_270625.pdf",
+          "pathDisplay": "/Book contracts/Contrat_Grimaldi_Il_nous_restera_ça_Suedois_Akademius_270625.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuYA",
+          "name": "Swedish agreement with Akademius Förlag for THE INTELLIGENT INVESTOR, Revised Edition by Benjamin Graham, Updated with new commentary by Jason Zweig_encrypted_.pdf",
+          "lastModifiedClient": "2023-12-18T11:52:19Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee30000000329070ca3",
+          "contentSize": 277528,
+          "type": "file",
+          "contentHash": "288f2504ef3e8ae57c708272e448862f2191540fa61b4670041a11738f6d54b7",
+          "pathLower": "/book contracts/swedish agreement with akademius förlag for the intelligent investor, revised edition by benjamin graham, updated with new commentary by jason zweig_encrypted_.pdf",
+          "pathDisplay": "/Book contracts/Swedish agreement with Akademius Förlag for THE INTELLIGENT INVESTOR, Revised Edition by Benjamin Graham, Updated with new commentary by Jason Zweig_encrypted_.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuYQ",
+          "name": "Complete_with_Docusign_KIM_JIYOUNG_BORN_198.pdf",
+          "lastModifiedClient": "2025-11-03T08:11:34Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee40000000329070ca3",
+          "contentSize": 502736,
+          "type": "file",
+          "contentHash": "ff37cf56bfcb71fe15258c3da309b65fef4407802b34985e641194dc829491bb",
+          "pathLower": "/book contracts/complete_with_docusign_kim_jiyoung_born_198.pdf",
+          "pathDisplay": "/Book contracts/Complete_with_Docusign_KIM_JIYOUNG_BORN_198.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuYg",
+          "name": "GLACE_Suede.doc.pdf",
+          "lastModifiedClient": "2022-07-20T10:36:01Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee50000000329070ca3",
+          "contentSize": 474092,
+          "type": "file",
+          "contentHash": "cc9c217cd26ed16f21b6248a00292f2e94045a3ba1d8894988401d951cbe5179",
+          "pathLower": "/book contracts/glace_suede.doc.pdf",
+          "pathDisplay": "/Book contracts/GLACE_Suede.doc.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuYw",
+          "name": "Förlagsavtal NP Årskurs 9 signerat.pdf",
+          "lastModifiedClient": "2022-05-27T09:07:57Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee60000000329070ca3",
+          "contentSize": 396476,
+          "type": "file",
+          "contentHash": "a9380a40a5ca60938850b57787499b8a96bf58110ea785293916246f57d208ed",
+          "pathLower": "/book contracts/förlagsavtal np årskurs 9 signerat.pdf",
+          "pathDisplay": "/Book contracts/Förlagsavtal NP Årskurs 9 signerat.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuZA",
+          "name": "Förlagsavtal NP Årskurs 9 Övning signerat.pdf",
+          "lastModifiedClient": "2022-05-27T09:07:56Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee70000000329070ca3",
+          "contentSize": 396819,
+          "type": "file",
+          "contentHash": "5fc22fa2ad35bf801ca9d70b2b1e5273e118b0e774cd8a0310278670a87093b8",
+          "pathLower": "/book contracts/förlagsavtal np årskurs 9 övning signerat.pdf",
+          "pathDisplay": "/Book contracts/Förlagsavtal NP Årskurs 9 Övning signerat.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuZQ",
+          "name": "Förlagsavtal NP Årskurs 6 signerat.pdf",
+          "lastModifiedClient": "2022-05-27T09:07:55Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee80000000329070ca3",
+          "contentSize": 396660,
+          "type": "file",
+          "contentHash": "d33fcd79f8acaee8544da2b162af2f32431ce6e41d0a2de31172c981512bad85",
+          "pathLower": "/book contracts/förlagsavtal np årskurs 6 signerat.pdf",
+          "pathDisplay": "/Book contracts/Förlagsavtal NP Årskurs 6 signerat.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuZg",
+          "name": "Förlagsavtal NP Årskurs 6 Övning signerat.pdf",
+          "lastModifiedClient": "2022-05-27T09:07:56Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ee90000000329070ca3",
+          "contentSize": 395819,
+          "type": "file",
+          "contentHash": "af20433940cb64076dbdb669b1f3ee264b331e6badd07b5a0618651bc93a3881",
+          "pathLower": "/book contracts/förlagsavtal np årskurs 6 övning signerat.pdf",
+          "pathDisplay": "/Book contracts/Förlagsavtal NP Årskurs 6 Övning signerat.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuZw",
+          "name": "Complete_with_Docusign_NEVER_SPLIT_THE_DIFFE.pdf",
+          "lastModifiedClient": "2024-10-06T17:06:06Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7eea0000000329070ca3",
+          "contentSize": 300647,
+          "type": "file",
+          "contentHash": "60c2f2d57f79917f341cbc5237fdfbf90fc3d72c3ddc770bad58009bd3867521",
+          "pathLower": "/book contracts/complete_with_docusign_never_split_the_diffe.pdf",
+          "pathDisplay": "/Book contracts/Complete_with_Docusign_NEVER_SPLIT_THE_DIFFE.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuaA",
+          "name": "Siegel&Bryson.NO-DRAMA DISCIPLINE.toregard.103955.pdf",
+          "lastModifiedClient": "2021-10-03T15:37:26Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7eeb0000000329070ca3",
+          "contentSize": 534189,
+          "type": "file",
+          "contentHash": "1256b3f9d5eb9a4a0adf7105664f010eade4ff09c8e0874cb2e9ce8994a3f223",
+          "pathLower": "/book contracts/siegel&bryson.no-drama discipline.toregard.103955.pdf",
+          "pathDisplay": "/Book contracts/Siegel&Bryson.NO-DRAMA DISCIPLINE.toregard.103955.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuaQ",
+          "name": "Complete_with_DocuSign_Powerless_x_3_–_Swede.pdf",
+          "lastModifiedClient": "2024-02-10T12:43:48Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7eec0000000329070ca3",
+          "contentSize": 602971,
+          "type": "file",
+          "contentHash": "1207aeb34025a5d1fb21bd1cc217a6645c6dd6f89db68df85100643e05070e63",
+          "pathLower": "/book contracts/complete_with_docusign_powerless_x_3_–_swede.pdf",
+          "pathDisplay": "/Book contracts/Complete_with_DocuSign_Powerless_x_3_–_Swede.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuag",
+          "name": "Powerless Novella x 2 - Sweden 2025.pdf",
+          "lastModifiedClient": "2025-06-18T15:58:40Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7eed0000000329070ca3",
+          "contentSize": 502408,
+          "type": "file",
+          "contentHash": "99271cbd96b466911901ce8cd4fb61c97daf9510ac06a5c263f80957ee021b39",
+          "pathLower": "/book contracts/powerless novella x 2 - sweden 2025.pdf",
+          "pathDisplay": "/Book contracts/Powerless Novella x 2 - Sweden 2025.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADuaw",
+          "name": "Agreement - Færø - Pulskuren - Akademius - Swedish - 16_01_2024.docx.pdf",
+          "lastModifiedClient": "2024-01-22T13:42:15Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7eee0000000329070ca3",
+          "contentSize": 368059,
+          "type": "file",
+          "contentHash": "71e50a3f98b9242c9bf3717b68c840007a01ea6faa76b298f6af7ce11d9c8fdf",
+          "pathLower": "/book contracts/agreement - færø - pulskuren - akademius - swedish - 16_01_2024.docx.pdf",
+          "pathDisplay": "/Book contracts/Agreement - Færø - Pulskuren - Akademius - Swedish - 16_01_2024.docx.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADubA",
+          "name": "Sweden_Akademius_RG_1_and_2_agreement_19.02.2024_final_for_signature.docx.pdf",
+          "lastModifiedClient": "2024-03-01T05:29:57Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7eef0000000329070ca3",
+          "contentSize": 528645,
+          "type": "file",
+          "contentHash": "c6fa67f222b7994c862074f1f1df7b49c031eb01381e74e58cae14d403e00986",
+          "pathLower": "/book contracts/sweden_akademius_rg_1_and_2_agreement_19.02.2024_final_for_signature.docx.pdf",
+          "pathDisplay": "/Book contracts/Sweden_Akademius_RG_1_and_2_agreement_19.02.2024_final_for_signature.docx.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADubQ",
+          "name": "Sweden_Akademius_RG_3-5_agreement_19.02.2024_final_for_signature.docx.pdf",
+          "lastModifiedClient": "2024-03-01T05:29:57Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef00000000329070ca3",
+          "contentSize": 528764,
+          "type": "file",
+          "contentHash": "c65502a3f779f407d052cb689334aa7dddf0d6b05f6c358cf5583dccd9627483",
+          "pathLower": "/book contracts/sweden_akademius_rg_3-5_agreement_19.02.2024_final_for_signature.docx.pdf",
+          "pathDisplay": "/Book contracts/Sweden_Akademius_RG_3-5_agreement_19.02.2024_final_for_signature.docx.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADubg",
+          "name": "2023-06-09 Hari J - Stolen Focus - Akademius.docx.pdf",
+          "lastModifiedClient": "2023-06-09T09:36:59Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef10000000329070ca3",
+          "contentSize": 429004,
+          "type": "file",
+          "contentHash": "6dded20a04d6d67caad0b9d2e3bef7205374cceb763f4ff2eff6a5b0d305a813",
+          "pathLower": "/book contracts/2023-06-09 hari j - stolen focus - akademius.docx.pdf",
+          "pathDisplay": "/Book contracts/2023-06-09 Hari J - Stolen Focus - Akademius.docx.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADubw",
+          "name": "5227 Swedish Sanderson Stormlight Archive #1-2 REVISED 12.5.2024 DONE (1).pdf",
+          "lastModifiedClient": "2025-02-03T11:06:55Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef20000000329070ca3",
+          "contentSize": 436789,
+          "type": "file",
+          "contentHash": "751066ddbcff2026e5d16f5d555153290cbb2bb6d8952b0f882365572868ab88",
+          "pathLower": "/book contracts/5227 swedish sanderson stormlight archive #1-2 revised 12.5.2024 done (1).pdf",
+          "pathDisplay": "/Book contracts/5227 Swedish Sanderson Stormlight Archive #1-2 REVISED 12.5.2024 DONE (1).pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADucA",
+          "name": "2019-01-30 - Stilton Literary Agency - Kontrakt - Superstudent.pdf",
+          "lastModifiedClient": "2019-09-29T19:11:18Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef30000000329070ca3",
+          "contentSize": 1394218,
+          "type": "file",
+          "contentHash": "73c17c08a2e3cbaaf2a6d80fb9a7f2025121b54b68457a5ab9df57bb75c167b0",
+          "pathLower": "/book contracts/2019-01-30 - stilton literary agency - kontrakt - superstudent.pdf",
+          "pathDisplay": "/Book contracts/2019-01-30 - Stilton Literary Agency - Kontrakt - Superstudent.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADucQ",
+          "name": "The Body Keeps the Score by Van Der Kolk, Swedish (95972) - signed contract Penguin Randomhouse.pdf",
+          "lastModifiedClient": "2020-10-03T14:56:00Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef40000000329070ca3",
+          "contentSize": 439461,
+          "type": "file",
+          "contentHash": "10a44f9f60307d283fb7ffb10bfb8f51ce1cc693eac19c52fc96c276dfd15a48",
+          "pathLower": "/book contracts/the body keeps the score by van der kolk, swedish (95972) - signed contract penguin randomhouse.pdf",
+          "pathDisplay": "/Book contracts/The Body Keeps the Score by Van Der Kolk, Swedish (95972) - signed contract Penguin Randomhouse.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADucg",
+          "name": "G240071 COURAGE TO BE DISLIKED Swedish.pdf",
+          "lastModifiedClient": "2023-12-27T10:50:06Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef50000000329070ca3",
+          "contentSize": 467411,
+          "type": "file",
+          "contentHash": "914efc3949f0d4fb0c15e4b05fcc57422352287843819cc1857d4207373144f1",
+          "pathLower": "/book contracts/g240071 courage to be disliked swedish.pdf",
+          "pathDisplay": "/Book contracts/G240071 COURAGE TO BE DISLIKED Swedish.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADucw",
+          "name": "THE DAILY STOIC by Holiday, SWED (127027) - signé.pdf",
+          "lastModifiedClient": "2025-06-23T13:54:16Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef60000000329070ca3",
+          "contentSize": 278722,
+          "type": "file",
+          "contentHash": "723a61349f29bc5502a3be63c4b4d5854c125a659c09baac045496377e31962c",
+          "pathLower": "/book contracts/the daily stoic by holiday, swed (127027) - signé.pdf",
+          "pathDisplay": "/Book contracts/THE DAILY STOIC by Holiday, SWED (127027) - signé.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADudA",
+          "name": "Signed contract Folk of the air.pdf",
+          "lastModifiedClient": "2023-06-22T08:48:44Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef70000000329070ca3",
+          "contentSize": 337397,
+          "type": "file",
+          "contentHash": "5f87824d541df0fa4ee25e62f0a22fb9d2f339bb9379e11ff2e09d4f6a78f400",
+          "pathLower": "/book contracts/signed contract folk of the air.pdf",
+          "pathDisplay": "/Book contracts/Signed contract Folk of the air.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADudQ",
+          "name": "2023-05-05 - Akademius_TEC Swedish License Agreement (The mountain is you) - signés.pdf",
+          "lastModifiedClient": "2023-05-05T09:22:13Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef80000000329070ca3",
+          "contentSize": 214205,
+          "type": "file",
+          "contentHash": "2f69668d325b545ea806fb93f5122869b43e5f6e16504006432758c9fb8b1f97",
+          "pathLower": "/book contracts/2023-05-05 - akademius_tec swedish license agreement (the mountain is you) - signés.pdf",
+          "pathDisplay": "/Book contracts/2023-05-05 - Akademius_TEC Swedish License Agreement (The mountain is you) - signés.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADudg",
+          "name": "Rättighetsavtal med Randomhouse  Närvarande - 2019-11-15.pdf",
+          "lastModifiedClient": "2019-11-30T14:28:45Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7ef90000000329070ca3",
+          "contentSize": 414349,
+          "type": "file",
+          "contentHash": "54280ac2cd000e4aefcef7ef77a1c50669620da265592745ef1012606520280b",
+          "pathLower": "/book contracts/rättighetsavtal med randomhouse  närvarande - 2019-11-15.pdf",
+          "pathDisplay": "/Book contracts/Rättighetsavtal med Randomhouse  Närvarande - 2019-11-15.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADudw",
+          "name": "2021-11-18 - UntetheredSoul.doc.pdf",
+          "lastModifiedClient": "2021-11-19T10:30:23Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7efa0000000329070ca3",
+          "contentSize": 432006,
+          "type": "file",
+          "contentHash": "d329cff77ca00ba56f130e2ceeb23da8721d03b05a923382271f90c3005a332c",
+          "pathLower": "/book contracts/2021-11-18 - untetheredsoul.doc.pdf",
+          "pathDisplay": "/Book contracts/2021-11-18 - UntetheredSoul.doc.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADueA",
+          "name": "WHOLE BRAIN CHILD - Swedish vol - kontrakt contract Whole-brain Child.pdf",
+          "lastModifiedClient": "2018-11-12T03:55:59Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7efb0000000329070ca3",
+          "contentSize": 386899,
+          "type": "file",
+          "contentHash": "1ff1a292eaf70f8e19ab53b562bebd95facb65ed1d165705ecfb5b059c02beb5",
+          "pathLower": "/book contracts/whole brain child - swedish vol - kontrakt contract whole-brain child.pdf",
+          "pathDisplay": "/Book contracts/WHOLE BRAIN CHILD - Swedish vol - kontrakt contract Whole-brain Child.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADueQ",
+          "name": "_142303_There_Are_Dads_Way_Worse_Than_You_SWE.pdf",
+          "lastModifiedClient": "2025-07-10T09:40:50Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7efc0000000329070ca3",
+          "contentSize": 648810,
+          "type": "file",
+          "contentHash": "453885219ef273a8a91f6590f90ee457aaee5e4e470fa6fa4e6dcc32ec470965",
+          "pathLower": "/book contracts/_142303_there_are_dads_way_worse_than_you_swe.pdf",
+          "pathDisplay": "/Book contracts/_142303_There_Are_Dads_Way_Worse_Than_You_SWE.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      },
+      {
+        "json": {
+          "id": "id:kaeZVvaeIV0AAAAAAADueg",
+          "name": "Swedish Contract - THINK AGAIN - signed.pdf",
+          "lastModifiedClient": "2021-06-13T21:02:02Z",
+          "lastModifiedServer": "2026-01-09T17:53:08Z",
+          "rev": "01647f832ba7efd0000000329070ca3",
+          "contentSize": 299590,
+          "type": "file",
+          "contentHash": "b87121910257c6a9e3cd91a1e9a5db041c7173049f44808eec715e262633e610",
+          "pathLower": "/book contracts/swedish contract - think again - signed.pdf",
+          "pathDisplay": "/Book contracts/Swedish Contract - THINK AGAIN - signed.pdf",
+          "isDownloadable": true
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "List a folder",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List a folder": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download a file": {
+      "main": [
+        [
+          {
+            "node": "Extract from pdf",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "clean data": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse royalties": {
+      "main": [
+        [
+          {
+            "node": "clean royalities",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "clean royalities": {
+      "main": [
+        [
+          {
+            "node": "hardcover",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "audiobook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "paperbook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "eBook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from pdf": {
+      "main": [
+        [
+          {
+            "node": "clean data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Parse royalties",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Select 1st 10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "eBook": {
+      "main": [
+        []
+      ]
+    },
+    "Select 1st 10": {
+      "main": [
+        [
+          {
+            "node": "Download a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "44e28f33-fcab-4b76-92ca-ed45bfab4089",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "309a121c60e4cacb50f8ca9cc9b5c17964cdcf13bea1f76f69c887dde7af7726"
+  },
+  "id": "3lgHtw0LEZ5Gc1Wg8W5WX",
+  "tags": []
+}
