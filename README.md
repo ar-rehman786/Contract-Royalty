@@ -20,7 +20,7 @@
 
 ## 📌 What Is This?
 
-**AutoRoyalty** is an n8n automation that reads **book contract PDFs from Dropbox**, uses **GPT-3.5-Turbo** to extract royalty data for all four publishing formats (Hardcover · Paperback · eBook · Audiobook), and writes the structured results into a **Google Sheets database** — automatically skipping any contracts already processed.
+**Contract Royalty Extraction & Excel Automation** is an n8n automation that reads **book contract PDFs from Dropbox**, uses **GPT-3.5-Turbo** to extract royalty data for all four publishing formats (Hardcover · Paperback · eBook · Audiobook), and writes the structured results into a **Google Sheets database** — automatically skipping any contracts already processed.
 
 > Built for a publishing house managing foreign rights contracts across multiple territories and languages.
 
